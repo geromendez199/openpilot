@@ -356,17 +356,34 @@ class TestRouteEngine(unittest.TestCase):
     self.assertFalse(self.last_message('navInstruction').valid)
 
   def test_malformed_route_clears_previous_route(self):
-    self.load_route()
-    self.response.json.return_value = {'routes': [{'legs': [{'steps': [
-      {'geometry': {'coordinates': [[0, 0], [0.001, 0]]}},
-      {'geometry': {'coordinates': [[0]]}},
-    ]}]}]}
-    with patch('requests.get', return_value=self.response):
-      self.engine.calculate_route((0.003, 0))
-    self.assertIsNone(self.engine.route)
-    self.assertIsNone(self.engine.route_geometry)
-    self.assertIsNone(self.engine.step_idx)
-    self.assertIsNone(self.engine.nav_destination)
+    malformed_steps = [
+      [],
+      [{'geometry': {'coordinates': [[0, 0]]}}],
+      [{'geometry': {'coordinates': [[0, 0], [float('nan'), 0]]}}],
+      [{'geometry': {'coordinates': [[0, 0], [0.001, 0]]}}, {'geometry': {'coordinates': [[0]]}}],
+      [{'geometry': {}}],
+    ]
+    for steps in malformed_steps:
+      with self.subTest(steps=steps):
+        self.response.json.return_value = mapbox_response(self.response_steps()).json.return_value
+        self.load_route()
+        self.response.json.return_value = {'routes': [{'legs': [{'steps': steps}]}]}
+        with patch('requests.get', return_value=self.response):
+          self.engine.calculate_route((0.003, 0))
+        self.assertIsNone(self.engine.route)
+        self.assertIsNone(self.engine.route_geometry)
+        self.assertIsNone(self.engine.step_idx)
+        self.assertIsNone(self.engine.nav_destination)
+        self.engine.send_route()
+        self.engine.send_instruction()
+        self.assertEqual(len(self.last_message('navRoute').navRoute.coordinates), 0)
+        self.assertFalse(self.last_message('navInstruction').valid)
+
+  def response_steps(self):
+    return [
+      {'geometry': {'coordinates': [[0, 0], [0.001, 0]]}, 'distance': 111.195, 'duration': 10, 'bannerInstructions': []},
+      {'geometry': {'coordinates': [[0.001, 0], [0.002, 0]]}, 'distance': 111.195, 'duration': 10, 'bannerInstructions': []},
+    ]
 
   def test_gps_source(self):
     fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180),
