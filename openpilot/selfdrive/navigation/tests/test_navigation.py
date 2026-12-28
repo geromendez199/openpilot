@@ -491,10 +491,6 @@ class TestRouteTracking(unittest.TestCase):
     self.assertAlmostEqual(RouteTracker(route).snap(9 * m, 150 * m)[2], 180, places=3)
 
 
-if __name__ == '__main__':
-  unittest.main()
-
-
 class TestAntimeridian(unittest.TestCase):
   def test_route_crossing_in_both_directions(self):
     from openpilot.selfdrive.navigation.route import cumulative_distance, local_meters
@@ -509,3 +505,20 @@ class TestAntimeridian(unittest.TestCase):
         self.assertAlmostEqual(abs(lon), 180, delta=0.0001)
         self.assertAlmostEqual(lat, 0)
         self.assertAlmostEqual(heading, bearing, delta=0.01)
+
+  def test_crossing_projects_as_local_line(self):
+    route = np.array([[179.9999, 0], [-179.9999, 0]])
+    pixels = project(mercator(route), -180, 0, 0)
+    self.assertAlmostEqual(pixels[1, 0] - pixels[0, 0], 22.26, delta=0.1)
+    self.assertAlmostEqual(pixels[0, 1], pixels[1, 1])
+
+  def test_route_tiles_sample_near_dateline(self):
+    with local_archive(make_archive(max_zoom=15)) as archive:
+      renderer = MapRenderer(archive)
+      for start, end in [(179.999, -179.999), (-179.999, 179.999)]:
+        tiles = renderer.route_tiles(np.array([[start, 0], [end, 0]]))
+        self.assertEqual({x for x, _ in tiles}, {0, 32767})
+
+
+if __name__ == '__main__':
+  unittest.main()

@@ -174,7 +174,9 @@ class MapRenderer:
   def route_tiles(self, route: np.ndarray) -> set[tuple[int, int]]:
     """Every tile the view can show while the pose is snapped onto the route, sampled every 100 m."""
     distance = cumulative_distance(route)
-    samples = np.column_stack([np.interp(np.arange(0, distance[-1], 100), distance, route[:, axis]) for axis in (0, 1)])
+    positions = np.arange(0, distance[-1], 100)
+    longitudes = np.degrees(np.unwrap(np.radians(route[:, 0])))
+    samples = np.column_stack((np.interp(positions, distance, longitudes), np.interp(positions, distance, route[:, 1])))
     return {tile for lon, lat in np.vstack((samples, route)).tolist() for tile in self.view_tiles(lon, lat)}
 
   def prefetch(self, route: np.ndarray):
