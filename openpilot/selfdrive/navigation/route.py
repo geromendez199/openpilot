@@ -13,7 +13,9 @@ def local_meters(points, origin) -> np.ndarray:
   """Equirectangular east/north meters of (longitude, latitude) points around an origin."""
   origin = np.asarray(origin, dtype=np.float64)
   scale = np.array([METERS_PER_DEGREE * np.cos(np.radians(origin[1])), METERS_PER_DEGREE])
-  return (np.asarray(points, dtype=np.float64) - origin) * scale
+  delta = np.asarray(points, dtype=np.float64) - origin
+  delta[..., 0] = (delta[..., 0] + 180) % 360 - 180
+  return delta * scale
 
 
 def nearest_segment(starts: np.ndarray, ends: np.ndarray, point) -> tuple[int, float, float]:
@@ -28,7 +30,8 @@ def nearest_segment(starts: np.ndarray, ends: np.ndarray, point) -> tuple[int, f
 def cumulative_distance(route: np.ndarray) -> np.ndarray:
   """Meters along [(longitude, latitude), ...]."""
   (lon1, lat1), (lon2, lat2) = route[:-1].T, route[1:].T
-  steps = np.hypot((lon2 - lon1) * np.cos(np.radians((lat1 + lat2) / 2)), lat2 - lat1) * METERS_PER_DEGREE
+  delta_lon = (lon2 - lon1 + 180) % 360 - 180
+  steps = np.hypot(delta_lon * np.cos(np.radians((lat1 + lat2) / 2)), lat2 - lat1) * METERS_PER_DEGREE
   return np.r_[0.0, np.cumsum(steps)]
 
 
@@ -63,7 +66,10 @@ class RouteTracker:
   def pose(self, progress: float) -> tuple[float, float, float]:
     """(longitude, latitude, bearing) on the route at a progress, headed along the +-50m chord."""
     ends = np.clip([progress - HEADING_HALF_WINDOW, progress, progress + HEADING_HALF_WINDOW], 0, self.distance[-1])
-    (lon0, lon, lon1), (lat0, lat, lat1) = (np.interp(ends, self.distance, self.route[:, axis]) for axis in (0, 1))
+    longitudes = np.degrees(np.unwrap(np.radians(self.route[:, 0])))
+    lon0, lon, lon1 = np.interp(ends, self.distance, longitudes)
+    lat0, lat, lat1 = np.interp(ends, self.distance, self.route[:, 1])
+    lon = (lon + 180) % 360 - 180
     bearing = np.degrees(np.arctan2((lon1 - lon0) * np.cos(np.radians(lat0)), lat1 - lat0)) % 360
     return float(lon), float(lat), float(bearing)
 

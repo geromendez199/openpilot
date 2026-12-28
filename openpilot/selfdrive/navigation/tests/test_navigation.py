@@ -493,3 +493,19 @@ class TestRouteTracking(unittest.TestCase):
 
 if __name__ == '__main__':
   unittest.main()
+
+
+class TestAntimeridian(unittest.TestCase):
+  def test_route_crossing_in_both_directions(self):
+    from openpilot.selfdrive.navigation.route import cumulative_distance, local_meters
+    for start, end, bearing in [(179.999, -179.999, 90), (-179.999, 179.999, 270)]:
+      with self.subTest(start=start):
+        route = np.array([[start, 0], [end, 0]])
+        distance = cumulative_distance(route)[-1]
+        self.assertAlmostEqual(distance, 222.39, delta=0.1)
+        self.assertAlmostEqual(abs(local_meters(route[1], route[0])[0]), distance, delta=0.1)
+        tracker = RouteTracker(route)
+        lon, lat, heading = tracker.pose(distance / 2)
+        self.assertAlmostEqual(abs(lon), 180, delta=0.0001)
+        self.assertAlmostEqual(lat, 0)
+        self.assertAlmostEqual(heading, bearing, delta=0.01)
