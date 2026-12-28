@@ -127,14 +127,16 @@ class RouteEngine:
 
       r = resp.json()
       if len(r['routes']):
-        self.route = r['routes'][0]['legs'][0]['steps']
-        self.route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in self.route]
-        self.step_idx = 0
+        route = r['routes'][0]['legs'][0]['steps']
+        route_geometry = [np.array(step['geometry']['coordinates'], dtype=np.float64).reshape((-1, 2)) for step in route]
+        if not route or any(len(geometry) < 2 or not np.isfinite(geometry).all() for geometry in route_geometry):
+          raise ValueError("Invalid route geometry")
+        self.route, self.route_geometry, self.step_idx = route, route_geometry, 0
       else:
         cloudlog.warning("Got empty route response")
         self.clear_route()
 
-    except requests.exceptions.RequestException:
+    except (requests.exceptions.RequestException, KeyError, IndexError, TypeError, ValueError):
       cloudlog.exception("failed to get route")
       self.clear_route()
 

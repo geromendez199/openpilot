@@ -355,6 +355,19 @@ class TestRouteEngine(unittest.TestCase):
     self.engine.send_instruction()
     self.assertFalse(self.last_message('navInstruction').valid)
 
+  def test_malformed_route_clears_previous_route(self):
+    self.load_route()
+    self.response.json.return_value = {'routes': [{'legs': [{'steps': [
+      {'geometry': {'coordinates': [[0, 0], [0.001, 0]]}},
+      {'geometry': {'coordinates': [[0]]}},
+    ]}]}]}
+    with patch('requests.get', return_value=self.response):
+      self.engine.calculate_route((0.003, 0))
+    self.assertIsNone(self.engine.route)
+    self.assertIsNone(self.engine.route_geometry)
+    self.assertIsNone(self.engine.step_idx)
+    self.assertIsNone(self.engine.nav_destination)
+
   def test_gps_source(self):
     fixes = {'gpsLocation': SimpleNamespace(hasFix=True, latitude=1, longitude=1, bearingDeg=180),
              'gpsLocationExternal': SimpleNamespace(hasFix=True, latitude=2, longitude=2, bearingDeg=0)}
