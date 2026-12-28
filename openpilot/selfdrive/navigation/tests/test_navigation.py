@@ -346,6 +346,26 @@ class TestRouteEngine(unittest.TestCase):
     self.assertIsNone(self.engine.route)
     self.assertNotIn('NavDestination', self.values)
 
+  def test_changed_destination_recomputes_without_waiting_for_hold(self):
+    self.load_route()
+    self.engine.recompute_hold = 9
+    self.values['NavDestination'] = {'latitude': 0, 'longitude': 0.003}
+    with patch('requests.get', return_value=self.response) as get:
+      self.engine.recompute_route(gps_ok=True)
+    self.assertEqual(get.call_count, 1)
+    self.assertEqual(self.engine.nav_destination, (0.003, 0))
+
+  def test_changed_destination_clears_route_until_gps_returns(self):
+    self.load_route()
+    self.values['NavDestination'] = {'latitude': 0, 'longitude': 0.003}
+    with patch('requests.get', return_value=self.response) as get:
+      self.engine.recompute_route(gps_ok=False)
+      self.assertIsNone(self.engine.route)
+      self.assertEqual(get.call_count, 0)
+      self.engine.recompute_route(gps_ok=True)
+      self.assertEqual(get.call_count, 1)
+      self.assertEqual(self.engine.nav_destination, (0.003, 0))
+
   def test_failed_request_clears_route(self):
     self.load_route()
     self.response.raise_for_status.side_effect = requests.HTTPError('test failure')

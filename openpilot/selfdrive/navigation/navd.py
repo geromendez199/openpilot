@@ -82,12 +82,18 @@ class RouteEngine:
       return
     new_destination = (destination['longitude'], destination['latitude'])
 
-    # Don't recompute when GPS drifts in tunnels
-    if not gps_ok and self.step_idx is not None:
+    # A changed destination invalidates the old route even while GPS is unavailable.
+    destination_changed = new_destination != self.nav_destination
+    if destination_changed:
+      self.clear_route()
+      self.recompute_hold = 0
+
+    # Don't request a route from a stale GPS fix.
+    if not gps_ok:
       return
 
     self.recompute_hold -= 1
-    if (self.should_recompute() or new_destination != self.nav_destination) and self.recompute_hold <= 0:
+    if (destination_changed or self.should_recompute()) and self.recompute_hold <= 0:
       self.recompute_hold = RECOMPUTE_HOLD
       self.calculate_route(new_destination)
       self.reroute_counter = 0
